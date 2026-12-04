@@ -1,0 +1,17 @@
+# Build directories
+build/
+build-*/
+dist/
+dist-*/
+cmake-build-*/
+out/
+
+# IDE & OS metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.user
+*.suo
+*.xcworkspace/
+xcuserdata/

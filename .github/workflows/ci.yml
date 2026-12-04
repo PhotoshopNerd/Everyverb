@@ -1,0 +1,159 @@
+name: Everyverb CI/CD
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  PRODUCT_NAME: Everyverb
+  PLUGINVAL_STRICTNESS: 8
+
+jobs:
+  build-and-test-macos:
+    name: macOS (Universal VST3 / AU / Standalone)
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Cache CMake / FetchContent dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/_deps
+            ~/.cache/CPM
+          key: macos-deps-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            macos-deps-
+
+      - name: Configure CMake (Xcode Universal)
+        run: |
+          cmake -B build \
+            -G Xcode \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0" \
+            -DJUCE_COPY_PLUGIN_AFTER_BUILD=FALSE
+
+      - name: Build Release targets & EveryverbTests
+        run: cmake --build build --config Release --parallel
+
+      - name: Verify Universal binary architectures
+        run: |
+          lipo -info "build/Everyverb_artefacts/Release/VST3/${PRODUCT_NAME}.vst3/Contents/MacOS/${PRODUCT_NAME}"
+          lipo -info "build/Everyverb_artefacts/Release/AU/${PRODUCT_NAME}.component/Contents/MacOS/${PRODUCT_NAME}"
+          lipo -info "build/Everyverb_artefacts/Release/Standalone/${PRODUCT_NAME}.app/Contents/MacOS/${PRODUCT_NAME}"
+
+      - name: Run EveryverbTests suite
+        run: ./build/EveryverbTests_artefacts/Release/EveryverbTests
+
+      - name: Download pluginval (macOS)
+        run: |
+          curl -fL "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip" -o pluginval_macOS.zip
+          unzip -q pluginval_macOS.zip -d pluginval_bin
+          chmod +x pluginval_bin/pluginval.app/Contents/MacOS/pluginval
+
+      - name: Validate VST3 & AU with pluginval
+        run: |
+          ./pluginval_bin/pluginval.app/Contents/MacOS/pluginval \
+            --strictness-level ${{ env.PLUGINVAL_STRICTNESS }} \
+            --validate-in-process \
+            --validate "build/Everyverb_artefacts/Release/VST3/${PRODUCT_NAME}.vst3"
+
+          ./pluginval_bin/pluginval.app/Contents/MacOS/pluginval \
+            --strictness-level ${{ env.PLUGINVAL_STRICTNESS }} \
+            --validate-in-process \
+            --validate "build/Everyverb_artefacts/Release/AU/${PRODUCT_NAME}.component"
+
+      - name: Archive macOS bundles
+        run: |
+          mkdir -p dist-macos
+          ditto -c -k --sequesterRsrc --keepParent \
+            "build/Everyverb_artefacts/Release/VST3/${PRODUCT_NAME}.vst3" \
+            "dist-macos/${PRODUCT_NAME}-macOS-VST3.zip"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "build/Everyverb_artefacts/Release/AU/${PRODUCT_NAME}.component" \
+            "dist-macos/${PRODUCT_NAME}-macOS-AU.zip"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "build/Everyverb_artefacts/Release/Standalone/${PRODUCT_NAME}.app" \
+            "dist-macos/${PRODUCT_NAME}-macOS-Standalone.zip"
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Everyverb-macOS-Universal
+          path: dist-macos/*.zip
+          if-no-files-found: error
+
+  build-and-test-windows:
+    name: Windows (x64 VST3 / Standalone)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Cache CMake / FetchContent dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/_deps
+            ~/AppData/Local/CPM
+          key: win-deps-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            win-deps-
+
+      - name: Configure CMake (Visual Studio x64)
+        shell: pwsh
+        run: |
+          cmake -B build `
+            -A x64 `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DJUCE_COPY_PLUGIN_AFTER_BUILD=FALSE
+
+      - name: Build Release targets & EveryverbTests
+        shell: pwsh
+        run: cmake --build build --config Release --parallel
+
+      - name: Run EveryverbTests suite
+        shell: pwsh
+        run: .\build\EveryverbTests_artefacts\Release\EveryverbTests.exe
+
+      - name: Download pluginval (Windows)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile "pluginval_Windows.zip"
+          Expand-Archive -Path "pluginval_Windows.zip" -DestinationPath "pluginval_bin" -Force
+
+      - name: Validate VST3 with pluginval
+        shell: pwsh
+        run: |
+          .\pluginval_bin\pluginval.exe `
+            --strictness-level ${{ env.PLUGINVAL_STRICTNESS }} `
+            --validate-in-process `
+            --validate "build\Everyverb_artefacts\Release\VST3\${{ env.PRODUCT_NAME }}.vst3"
+
+      - name: Archive Windows binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win | Out-Null
+          Compress-Archive -Path "build\Everyverb_artefacts\Release\VST3\${{ env.PRODUCT_NAME }}.vst3" `
+            -DestinationPath "dist-win\${{ env.PRODUCT_NAME }}-Windows-VST3.zip"
+          Compress-Archive -Path "build\Everyverb_artefacts\Release\Standalone\${{ env.PRODUCT_NAME }}.exe" `
+            -DestinationPath "dist-win\${{ env.PRODUCT_NAME }}-Windows-Standalone.zip"
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Everyverb-Windows-x64
+          path: dist-win\*.zip
+          if-no-files-found: error
