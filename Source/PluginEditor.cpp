@@ -154,6 +154,13 @@ EveryverbEditor::EveryverbEditor(EveryverbAudioProcessor& processor)
     // Modular Canvas
     nodeMatrix.loadFromSnapshot(audioProcessor.getGraphSnapshot());
     nodeMatrix.setLevelProvider([this](int id) { return audioProcessor.getNodeOutputLevel(id); });
+    nodeMatrix.setDescriptorProvider([this](int id) { return audioProcessor.getNodeDescriptors(id); });
+    nodeMatrix.onNodeParamChanged = [this](int nodeId, int paramId, float val)
+    {
+        audioProcessor.setNodeParameter(nodeId, paramId, val);
+        if (nodeId == selectedNodeId)
+            syncSelectedNodeInspector();
+    };
     nodeMatrix.onNodeSelected = [this](int id, Everyverb::ReverbNodeType type, const juce::String& name)
     {
         selectedNodeId = id;
@@ -224,6 +231,7 @@ EveryverbEditor::EveryverbEditor(EveryverbAudioProcessor& processor)
     inspectorPanel.onNodeParamChanged = [this](int nodeId, int paramId, float val)
     {
         audioProcessor.setNodeParameter(nodeId, paramId, val);
+        nodeMatrix.updateNodeParameterValue(nodeId, paramId, val);
     };
     inspectorPanel.onStepGateChanged = [this](int nodeId, int stepIdx, float gate)
     {
