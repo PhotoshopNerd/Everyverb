@@ -270,6 +270,10 @@ public:
 
             sumInBuffer.clear(0, numSamples);
 
+            const float inputScale = step.inputSources.size() > 1
+                                         ? (1.0f / std::sqrt(static_cast<float>(step.inputSources.size())))
+                                         : 1.0f;
+
             for (const auto& src : step.inputSources)
             {
                 if (src.isGraphInput)
@@ -277,23 +281,33 @@ public:
                     for (int ch = 0; ch < 2; ++ch)
                     {
                         const int dryCh = std::min(ch, dryInput.getNumChannels() - 1);
-                        sumInBuffer.addFrom(ch, 0, dryInput, dryCh, 0, numSamples);
+                        sumInBuffer.addFrom(ch, 0, dryInput, dryCh, 0, numSamples, inputScale);
 
                         if (fbGain > 0.0001f)
-                            sumInBuffer.addFrom(ch, 0, feedbackBuffer, ch, 0, numSamples, fbGain);
+                            sumInBuffer.addFrom(ch, 0, feedbackBuffer, ch, 0, numSamples, fbGain * inputScale);
                     }
                 }
                 else if (src.sourceSlot >= 0 && src.sourceSlot < static_cast<int>(nodeOutputBuffers.size()))
                 {
                     const auto& srcBuf = nodeOutputBuffers[static_cast<size_t>(src.sourceSlot)];
                     for (int ch = 0; ch < 2; ++ch)
-                        sumInBuffer.addFrom(ch, 0, srcBuf, ch, 0, numSamples);
+                        sumInBuffer.addFrom(ch, 0, srcBuf, ch, 0, numSamples, inputScale);
                 }
             }
 
             auto& outBuf = nodeOutputBuffers[static_cast<size_t>(step.bufferSlot)];
             outBuf.clear(0, numSamples);
             step.node->process(sumInBuffer, outBuf, numSamples);
+
+            // Soft inter-stage headroom limiter so chained reverbs cannot build up runaway feedback
+            constexpr float stageDrive = 0.75f;
+            constexpr float invStageDrive = 1.0f / stageDrive;
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                float* outPtr = outBuf.getWritePointer(ch);
+                for (int n = 0; n < numSamples; ++n)
+                    outPtr[n] = std::tanh(outPtr[n] * stageDrive) * invStageDrive;
+            }
 
             if (step.nodeId >= 1 && step.nodeId < MaxTrackedNodes - 1)
             {
@@ -304,13 +318,17 @@ public:
             }
         }
 
+        const float outputScale = outputFeeds.size() > 1
+                                      ? (1.0f / std::sqrt(static_cast<float>(outputFeeds.size())))
+                                      : 1.0f;
+
         for (int slot : outputFeeds)
         {
             if (slot >= 0 && slot < static_cast<int>(nodeOutputBuffers.size()))
             {
                 const auto& srcBuf = nodeOutputBuffers[static_cast<size_t>(slot)];
                 for (int ch = 0; ch < 2; ++ch)
-                    wetOutput.addFrom(ch, 0, srcBuf, ch, 0, numSamples);
+                    wetOutput.addFrom(ch, 0, srcBuf, ch, 0, numSamples, outputScale);
             }
         }
 
@@ -322,19 +340,19 @@ public:
         {
             const float* wetPtr = wetOutput.getReadPointer(ch);
             float* fbPtr        = feedbackBuffer.getWritePointer(ch);
-            float prevIn        = fbDcIn[static_cast<size_t>(ch)];
+            float prevDcIn      = fbDcIn[static_cast<size_t>(ch)];
             float prevOutDc     = fbDcOut[static_cast<size_t>(ch)];
 
             for (int n = 0; n < numSamples; ++n)
             {
                 const float x  = wetPtr[n];
-                const float dc = x - prevIn + dcCoeff * prevOutDc;
-                prevIn    = x;
+                const float dc = x - prevDcIn + dcCoeff * prevOutDc;
+                prevDcIn  = x;
                 prevOutDc = dc;
                 fbPtr[n]  = std::tanh(dc);
             }
 
-            fbDcIn[static_cast<size_t>(ch)]  = prevIn;
+            fbDcIn[static_cast<size_t>(ch)]  = prevDcIn;
             fbDcOut[static_cast<size_t>(ch)] = prevOutDc;
         }
     }
