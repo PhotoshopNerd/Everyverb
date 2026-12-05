@@ -378,12 +378,12 @@ private:
 
     void populateStepPresets()
     {
-        constexpr std::array<float, 16> tranceGates { 1.0f, 0.15f, 0.95f, 0.15f, 1.0f, 0.20f, 0.95f, 0.15f, 1.0f, 0.15f, 0.95f, 0.25f, 1.0f, 0.40f, 0.95f, 0.30f };
-        constexpr std::array<float, 16> octaveArp   { 0.0f, 12.0f, 0.0f, 12.0f, 7.0f, 19.0f, 7.0f, 19.0f, 5.0f, 17.0f, 5.0f, 17.0f, 12.0f, 24.0f, 19.0f, 12.0f };
-        constexpr std::array<float, 16> fifthStair  { 0.0f, 0.0f, 7.0f, 7.0f, 12.0f, 12.0f, 19.0f, 19.0f, 24.0f, 19.0f, 12.0f, 7.0f, 5.0f, 7.0f, 12.0f, 0.0f };
-        constexpr std::array<float, 16> subDropSeq  { 0.0f, 0.0f, -12.0f, -12.0f, 0.0f, 7.0f, -12.0f, -24.0f, 0.0f, 0.0f, 12.0f, 0.0f, -7.0f, -12.0f, -19.0f, -24.0f };
-        constexpr std::array<float, 16> pulseGates  { 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.5f, 1.0f, 0.5f };
-        constexpr std::array<float, 16> polyGates   { 1.0f, 0.3f, 0.3f, 1.0f, 0.3f, 0.3f, 1.0f, 0.3f, 1.0f, 0.3f, 0.3f, 1.0f, 0.3f, 1.0f, 0.3f, 0.8f };
+        static constexpr std::array<float, 16> tranceGates { 1.0f, 0.15f, 0.95f, 0.15f, 1.0f, 0.20f, 0.95f, 0.15f, 1.0f, 0.15f, 0.95f, 0.25f, 1.0f, 0.40f, 0.95f, 0.30f };
+        static constexpr std::array<float, 16> octaveArp   { 0.0f, 12.0f, 0.0f, 12.0f, 7.0f, 19.0f, 7.0f, 19.0f, 5.0f, 17.0f, 5.0f, 17.0f, 12.0f, 24.0f, 19.0f, 12.0f };
+        static constexpr std::array<float, 16> fifthStair  { 0.0f, 0.0f, 7.0f, 7.0f, 12.0f, 12.0f, 19.0f, 19.0f, 24.0f, 19.0f, 12.0f, 7.0f, 5.0f, 7.0f, 12.0f, 0.0f };
+        static constexpr std::array<float, 16> subDropSeq  { 0.0f, 0.0f, -12.0f, -12.0f, 0.0f, 7.0f, -12.0f, -24.0f, 0.0f, 0.0f, 12.0f, 0.0f, -7.0f, -12.0f, -19.0f, -24.0f };
+        static constexpr std::array<float, 16> pulseGates  { 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.5f, 1.0f, 0.5f };
+        static constexpr std::array<float, 16> polyGates   { 1.0f, 0.3f, 0.3f, 1.0f, 0.3f, 0.3f, 1.0f, 0.3f, 1.0f, 0.3f, 0.3f, 1.0f, 0.3f, 1.0f, 0.3f, 0.8f };
 
         struct Spec {
             const char* name; const char* era;
