@@ -8,6 +8,7 @@
 #include "UI/ModulationPanelComponent.h"
 #include "UI/MacroStripComponent.h"
 #include "UI/MidiLearnBannerComponent.h"
+#include "UI/NodeThemeLookAndFeel.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -36,6 +37,8 @@ private:
     void cancelMidiLearnAndHideBanner();
 
     EveryverbAudioProcessor& audioProcessor;
+
+    NodeThemeLookAndFeel editorLookAndFeel;
 
     juce::TooltipWindow tooltipWindow { this, 500 };
 
