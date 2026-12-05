@@ -249,33 +249,31 @@ public:
                          float rmsPulse,
                          float cornerRadius = 9.0f) const
     {
-        juce::Graphics::ScopedSaveState state(g);
+            juce::Graphics::ScopedSaveState state(g);
 
-        juce::Path clipPath;
-        clipPath.addRoundedRectangle(bounds, cornerRadius);
-        g.reduceClipRegion(clipPath);
+            juce::Path clipPath;
+            clipPath.addRoundedRectangle(bounds, cornerRadius);
+            g.reduceClipRegion(clipPath);
 
-        // 1. Directional Gradient Base
-        juce::ColourGradient grad(cardTop, bounds.getTopLeft(),
-                                  cardBottom, bounds.getBottomRight(), false);
-        g.setGradientFill(grad);
-        g.fillRect(bounds);
+            // 1. Directional Gradient Base
+            juce::ColourGradient grad(cardTop, bounds.getTopLeft(),
+                                      cardBottom, bounds.getBottomRight(), false);
+            g.setGradientFill(grad);
+            g.fillRect(bounds);
 
-        // 2. Engine-Specific Procedural Material Texture
-        drawProceduralTexture(g, bounds);
+            // 2. Engine-Specific Procedural Material Texture
+            drawProceduralTexture(g, bounds);
 
-        // 3. Subtle Top Header Band & Specular Edge Highlight
-        auto headerStrip = bounds.withHeight(24.0f);
-        g.setColour(juce::Colours::black.withAlpha(0.28f));
-        g.fillRect(headerStrip);
-        g.setColour(accent.withAlpha(0.22f));
-        g.drawHorizontalLine(juce::roundToInt(headerStrip.getBottom()), bounds.getX(), bounds.getRight());
+            // 3. Subtle Top Header Band & Specular Edge Highlight
+            auto headerStrip = bounds.withHeight(24.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.28f));
+            g.fillRect(headerStrip);
+            g.setColour(accent.withAlpha(0.22f));
+            g.drawHorizontalLine(juce::roundToInt(headerStrip.getBottom()), bounds.getX(), bounds.getRight());
 
-        g.setColour(juce::Colours::white.withAlpha(currentTheme == NodeVisualTheme::PlateSteel ? 0.24f : 0.09f));
-        g.drawHorizontalLine(juce::roundToInt(bounds.getY() + 1.0f), bounds.getX() + 4.0f, bounds.getRight() - 4.0f);
-
-        state.restore();
-
+            g.setColour(juce::Colours::white.withAlpha(currentTheme == NodeVisualTheme::PlateSteel ? 0.24f : 0.09f));
+            g.drawHorizontalLine(juce::roundToInt(bounds.getY() + 1.0f), bounds.getX() + 4.0f, bounds.getRight() - 4.0f);
+        }
         // 4. Outer Border & Active Audio Pulse Glow
         if (isSelected || rmsPulse > 0.08f)
         {
