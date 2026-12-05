@@ -212,6 +212,13 @@ bool EveryverbAudioProcessor::connectModularNodes(int fromUiId, int toUiId)
     if (!reverbGraph.connect(fromDsp, toDsp))
         return false;
 
+    // When chaining two reverb nodes in series, auto-detach redundant parallel cables
+    if (fromUiId > 0 && toUiId > 0)
+    {
+        disconnectModularNodes(fromUiId, Everyverb::DynamicReverbGraph::GraphOutputId);
+        disconnectModularNodes(Everyverb::DynamicReverbGraph::GraphInputId, toUiId);
+    }
+
     const Everyverb::CableSnapshot c { fromUiId, toUiId };
     if (std::find_if(currentSnapshot.cables.begin(), currentSnapshot.cables.end(),
                      [&c](const Everyverb::CableSnapshot& x)
