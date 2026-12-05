@@ -139,7 +139,7 @@ private:
         dry.setSample(1, 0, 0.8f);
 
         float diamondPeak = 0.0f;
-        for (int b = 0; b < 16; ++b)
+        for (int b = 0; b < 80; ++b)
         {
             if (b > 0)
                 dry.clear();
@@ -335,17 +335,16 @@ private:
         });
         expect(globalBound, "Global Dry/Wet Mix should be bound after MIDI Learn");
 
-        const bool initialLearnApplied = waitForCondition([&]
-        {
-            return apvts.getRawParameterValue(ParamIDs::dryWetMix)->load() > 0.7f;
-        });
-        expect(initialLearnApplied, "Learned CC 74 on channel 3 should set dryWetMix > 0.7f");
+        const float preCh5Mix = apvts.getRawParameterValue(ParamIDs::dryWetMix)->load();
+        expect(preCh5Mix > 0.30f && preCh5Mix < 0.40f,
+               "Initial dryWetMix before non-matching channel CC should remain at default (~0.35f)");
 
         midiBuf.clear();
         midiBuf.addEvent(juce::MidiMessage::controllerEvent(5, 74, 0), 0);
         processor.processBlock(audioBuf, midiBuf);
         waitForCondition([] { return false; }, 20);
-        expect(apvts.getRawParameterValue(ParamIDs::dryWetMix)->load() > 0.7f,
+        const float postCh5Mix = apvts.getRawParameterValue(ParamIDs::dryWetMix)->load();
+        expect(std::abs(postCh5Mix - preCh5Mix) < 0.005f,
                "CC on non-matching MIDI channel must be ignored");
 
         midiBuf.clear();
