@@ -8,10 +8,20 @@
 #include "../Source/State/EveryverbState.h"
 #include "../Source/State/MidiControlManager.h"
 #include "../Source/State/FactoryPresetBank.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <functional>
 #include <vector>
+
+#if defined(_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#elif defined(__APPLE__)
+ #include <CoreFoundation/CoreFoundation.h>
+#endif
 
 namespace Everyverb
 {
@@ -63,19 +73,33 @@ private:
         return peak;
     }
 
+    static void pumpMessageLoopOnce()
+    {
+#if defined(_WIN32)
+        MSG msg;
+        while (::PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
+        {
+            ::TranslateMessage(&msg);
+            ::DispatchMessage(&msg);
+        }
+        juce::Thread::sleep(5);
+#elif defined(__APPLE__)
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.005, true);
+#else
+        juce::Thread::sleep(5);
+#endif
+    }
+
     static bool waitForCondition(const std::function<bool()>& predicate, int timeoutMs = 200)
     {
         const double deadline = juce::Time::getMillisecondCounterHiRes() + static_cast<double>(timeoutMs);
         while (juce::Time::getMillisecondCounterHiRes() < deadline)
         {
+            pumpMessageLoopOnce();
             if (predicate())
                 return true;
-
-            if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
-                mm->runDispatchLoopUntil(5);
-            else
-                juce::Thread::sleep(5);
         }
+        pumpMessageLoopOnce();
         return predicate();
     }
 
