@@ -1,0 +1,53 @@
+name: Build Everyverb VST3
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_name: Everyverb-Windows-VST3
+            cmake_args: -A x64
+          - os: macos-latest
+            artifact_name: Everyverb-macOS-VST3-AU
+            cmake_args: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure CMake
+        run: >
+          cmake -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DJUCE_COPY_PLUGIN_AFTER_BUILD=FALSE
+          ${{ matrix.cmake_args }}
+
+      - name: Build VST3 (Release)
+        run: cmake --build build --config Release --parallel
+
+      - name: Collect built plugin bundles
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          find build \( -name "*.vst3" -o -name "*.component" \) -prune -exec cp -R {} artifacts/ \;
+          ls -la artifacts
+
+      - name: Upload VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: artifacts/*
+          if-no-files-found: error
