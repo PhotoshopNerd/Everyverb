@@ -15,7 +15,7 @@ env:
 jobs:
   build-and-test-macos:
     name: macOS (Universal VST3 / AU / Standalone)
-    runs-on: macos-14
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
