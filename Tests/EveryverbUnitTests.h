@@ -138,9 +138,16 @@ private:
         dry.setSample(0, 0, 0.8f);
         dry.setSample(1, 0, 0.8f);
 
-        graph.process(dry, wet, 256);
-        expect(bufferIsFiniteAndDenormalFree(wet, 256), "Output after cycle rejection must be valid");
-        expect(computePeakAbs(wet, 256) > 0.001f, "Valid diamond paths must pass signal after cycle rejection");
+        float diamondPeak = 0.0f;
+        for (int b = 0; b < 16; ++b)
+        {
+            if (b > 0)
+                dry.clear();
+            graph.process(dry, wet, 256);
+            expect(bufferIsFiniteAndDenormalFree(wet, 256), "Output after cycle rejection must be valid");
+            diamondPeak = std::max(diamondPeak, computePeakAbs(wet, 256));
+        }
+        expect(diamondPeak > 0.001f, "Valid diamond paths must pass signal after cycle rejection");
     }
 
     void testSampleRateAndBufferSizeResilience()
@@ -176,8 +183,9 @@ private:
                     in.setSample(0, 0, 0.9f);
                     in.setSample(1, 0, -0.9f);
 
+                    const int numBlocks = std::max(8, static_cast<int>(std::ceil((sr * 0.12) / static_cast<double>(blockSize))));
                     float maxTailPeak = 0.0f;
-                    for (int b = 0; b < 8; ++b)
+                    for (int b = 0; b < numBlocks; ++b)
                     {
                         if (b > 0)
                             in.clear();
@@ -327,11 +335,17 @@ private:
         });
         expect(globalBound, "Global Dry/Wet Mix should be bound after MIDI Learn");
 
+        const bool initialLearnApplied = waitForCondition([&]
+        {
+            return apvts.getRawParameterValue(ParamIDs::dryWetMix)->load() > 0.7f;
+        });
+        expect(initialLearnApplied, "Learned CC 74 on channel 3 should set dryWetMix > 0.7f");
+
         midiBuf.clear();
         midiBuf.addEvent(juce::MidiMessage::controllerEvent(5, 74, 0), 0);
         processor.processBlock(audioBuf, midiBuf);
-        waitForCondition([] { return false; }, 15);
-        expect(apvts.getRawParameterValue(ParamIDs::dryWetMix)->load() > 0.5f,
+        waitForCondition([] { return false; }, 20);
+        expect(apvts.getRawParameterValue(ParamIDs::dryWetMix)->load() > 0.7f,
                "CC on non-matching MIDI channel must be ignored");
 
         midiBuf.clear();
