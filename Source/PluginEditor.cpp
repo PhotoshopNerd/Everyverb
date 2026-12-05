@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include <algorithm>
+#include <map>
 
 EveryverbEditor::EveryverbEditor(EveryverbAudioProcessor& processor)
     : AudioProcessorEditor(&processor),
@@ -348,34 +349,40 @@ void EveryverbEditor::rebuildPresetDropdown()
     presetMenuIds.clear();
     presetMenuUserNames.clear();
 
-    const auto& allFactory = Everyverb::FactoryPresetBank::getInstance().getAllPresets();
-    juce::String lastCategory;
-    int idCounter = 100;
+    auto* rootMenu = presetBox.getRootMenu();
+    if (rootMenu == nullptr)
+        return;
 
+    const auto& allFactory = Everyverb::FactoryPresetBank::getInstance().getAllPresets();
+    std::vector<juce::String> categoryOrder;
+    std::map<juce::String, juce::PopupMenu> categoryMenus;
+
+    int idCounter = 100;
     for (const auto& entry : allFactory)
     {
-        if (entry.category != lastCategory)
-        {
-            presetBox.addSeparator();
-            presetBox.addSectionHeading(entry.category);
-            lastCategory = entry.category;
-        }
-        presetBox.addItem(entry.name + " [" + entry.eraTag + "]", idCounter);
+        if (categoryMenus.find(entry.category) == categoryMenus.end())
+            categoryOrder.push_back(entry.category);
+
+        categoryMenus[entry.category].addItem(idCounter, entry.name + " [" + entry.eraTag + "]");
         presetMenuIds.push_back(entry.id);
         ++idCounter;
     }
 
+    for (const auto& cat : categoryOrder)
+        rootMenu->addSubMenu(cat, categoryMenus[cat]);
+
     const auto userNames = audioProcessor.getPresetManager().getUserPresetNames();
     if (!userNames.isEmpty())
     {
-        presetBox.addSeparator();
-        presetBox.addSectionHeading("User Presets");
+        rootMenu->addSeparator();
+        juce::PopupMenu userMenu;
         int userId = 1000;
         for (const auto& u : userNames)
         {
-            presetBox.addItem(u, userId++);
+            userMenu.addItem(userId++, u);
             presetMenuUserNames.push_back(u);
         }
+        rootMenu->addSubMenu("User Presets", userMenu);
     }
 
     presetBox.setText(audioProcessor.getPresetManager().getCurrentPresetName(), juce::dontSendNotification);
